@@ -313,7 +313,8 @@ export function http_transport_1_0(
   });
 }
 
-// An explicit transport wins; otherwise 1.0 selects the raw writer and anything else uses fetch.
+// An explicit transport wins; otherwise 1.1 selects fetch and anything else the games' own
+// HTTP/1.0 request.
 export function http_transport_select(options: {
   http_version?: t_http_version;
   transport?: t_http_transport;
@@ -321,7 +322,7 @@ export function http_transport_select(options: {
   if (options.transport) {
     return options.transport;
   }
-  return options.http_version === "1.0"
-    ? http_transport_1_0
-    : http_transport_fetch;
+  return options.http_version === "1.1"
+    ? http_transport_fetch
+    : http_transport_1_0;
 }

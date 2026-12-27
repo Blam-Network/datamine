@@ -1,32 +1,40 @@
 import { describe, expect, it } from "vitest";
 import {
-  encode_data_mine_header,
-  encode_datamine_definition_v3,
-  encode_datamine_event_record,
-  encode_datamine_occurrence_v3,
-  k_data_mine_header_layout_sizes,
-  k_data_mine_header_layouts,
-  type s_data_mine_header,
-  type t_data_mine_header_layout,
-} from "../../../src/blam/data_mining/data_mine_formats.ts";
-import {
   e_datamine_parameter_type,
   type s_datamine_record,
 } from "../../../src/blam/data_mining/data_mining.ts";
+import { read_datamine_file } from "../../../src/data_mine_file/data_mine_file_reader.ts";
+import {
+  k_data_mine_header_layouts,
+  type s_data_mine_header,
+  type s_datamine_file,
+  type t_data_mine_header_layout,
+} from "../../../src/data_mine_file/data_mine_file_types.ts";
+import {
+  encode_data_mine_header,
+  encode_datamine_file,
+} from "../../../src/data_mine_file/data_mine_file_writer.ts";
+import { k_data_mine_header_layout_sizes } from "../../../src/data_mine_file/data_mine_layouts.ts";
+import { encode_datamine_event_record } from "../../../src/data_mine_file/layout_1_2.ts";
+import {
+  encode_datamine_definition_v3,
+  encode_datamine_occurrence_v3,
+} from "../../../src/data_mine_file/layout_3.ts";
 import {
   c_datamine_definition_file_state,
   c_datamine_definition_registry,
-} from "../../../src/data_mine_definitions.ts";
-import {
-  encode_datamine_file,
-  read_datamine_file,
-  type s_datamine_file,
-} from "../../../src/data_mine_reader.ts";
+} from "../../../src/data_mine_file/layout_3_definitions.ts";
 import { datamine_record_format_text } from "../../../src/reading/log_datamine.ts";
 import type { t_byte_order } from "../../../src/struct_io.ts";
 import { buffer_of } from "../../support/buffers.ts";
 
 const k_orders = ["little", "big"] as const;
+
+// The layouts that open with the byte order marker. halo2 has tests of its own.
+type t_marker_layout = Exclude<t_data_mine_header_layout, "halo2">;
+const k_marker_layouts = k_data_mine_header_layouts.filter(
+  (layout): layout is t_marker_layout => layout !== "halo2"
+);
 
 function read_u16(buffer: Buffer, offset: number, order: string): number {
   return order === "little"
@@ -86,26 +94,7 @@ interface s_header_offsets {
   title: number;
 }
 
-const k_header_offsets: Record<t_data_mine_header_layout, s_header_offsets> = {
-  "1.0": {
-    major: 2,
-    sessionid: 0x4,
-    build_string: 0x84,
-    build_number: 0xa4,
-    systemid: 0xa8,
-    title: 0x148,
-    session_start_date: 0x168,
-  },
-  "2.0": {
-    major: 2,
-    sessionid: 0x4,
-    build_string: 0x84,
-    build_number: 0xa4,
-    systemid: 0xa8,
-    title: 0x148,
-    session_start_date: 0x168,
-    source_flag: 0x170,
-  },
+const k_header_offsets: Record<t_marker_layout, s_header_offsets> = {
   "1.1": {
     major: 2,
     minor: 4,
@@ -139,16 +128,14 @@ const k_header_offsets: Record<t_data_mine_header_layout, s_header_offsets> = {
   },
 };
 
-const k_expected_major: Record<t_data_mine_header_layout, number> = {
-  "1.0": 1,
-  "2.0": 2,
+const k_expected_major: Record<t_marker_layout, number> = {
   "1.1": 1,
   "2.1": 2,
   "3.1": 3,
 };
 
 describe("encode_data_mine_header", () => {
-  for (const layout of k_data_mine_header_layouts) {
+  for (const layout of k_marker_layouts) {
     for (const order of k_orders) {
       it(`puts every ${layout} field at its offset (${order} endian)`, () => {
         const buffer = buffer_of(
@@ -184,9 +171,7 @@ describe("encode_data_mine_header", () => {
 
   it("lists the layout sizes", () => {
     expect(k_data_mine_header_layout_sizes).toEqual({
-      "1.0": 368,
       "1.1": 370,
-      "2.0": 369,
       "2.1": 371,
       "3.1": 472,
     });
@@ -336,8 +321,8 @@ describe("v3 records", () => {
 });
 
 describe("reading back what the game tools read", () => {
-  it.each(k_orders)("reads 1.0 files (%s endian)", (order) => {
-    const header = make_header("1.0", order);
+  it.each(k_orders)("reads 1.1 files (%s endian)", (order) => {
+    const header = make_header("1.1", order);
     // The formatter only uses unnamed parameters, like the ones add_args produces.
     const record = make_record();
     record.parameters = record.parameters.map((p) => ({ ...p, name: "" }));
@@ -347,8 +332,9 @@ describe("reading back what the game tools read", () => {
     ]);
     const parsed = read_datamine_file(file);
     expect(parsed.header).toMatchObject({
-      layout: "1.0",
+      layout: "1.1",
       version_major: 1,
+      version_minor: 1,
       sessionid: "session_a",
       build_string: "build_b",
       build_number: -1,
@@ -371,16 +357,17 @@ describe("reading back what the game tools read", () => {
     );
   });
 
-  it("reads 2.0 files", () => {
+  it("reads 2.1 files", () => {
     const order = "big";
     const file = Buffer.concat([
-      encode_data_mine_header(make_header("2.0", order)),
+      encode_data_mine_header(make_header("2.1", order)),
       encode_datamine_event_record(make_record(), order),
     ]);
     const parsed = read_datamine_file(file);
     expect(parsed.header).toMatchObject({
-      layout: "2.0",
+      layout: "2.1",
       version_major: 2,
+      version_minor: 1,
       source_flag: 1,
       sessionid: "session_a",
     });
@@ -428,7 +415,7 @@ describe("reading back what the game tools read", () => {
 describe("own reader round trip", () => {
   const registry_record = make_record();
 
-  for (const layout of k_data_mine_header_layouts) {
+  for (const layout of k_marker_layouts) {
     for (const order of k_orders) {
       it(`reads back and re-encodes ${layout} (${order} endian)`, () => {
         const header = make_header(layout, order);

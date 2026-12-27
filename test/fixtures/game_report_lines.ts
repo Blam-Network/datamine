@@ -11,12 +11,12 @@ import { k_error_message_buffer_maximum_size } from "../../src/blam/cseries/even
 
 const k_line_maximum_length = k_error_message_buffer_maximum_size - 1;
 const k_format_buffer_size = 256;
-const k_halo_style_rule_length = 92;
+const k_halo3_style_rule_length = 92;
 const k_destiny_style_rule_length = 80;
 
 // "%s %07d %s %s %s %s %s": date, event index, game time and frame, netbuf columns, severity,
 // text, context. An empty netbuf leaves a double space and an empty context a trailing one.
-export function halo_style_line(line: s_event_log_line): string {
+export function halo3_style_line(line: s_event_log_line): string {
   const frame_index = line.frame_index ?? 0;
   const game_time_and_frame_index =
     line.game_time === undefined
@@ -41,8 +41,8 @@ export function halo_style_line(line: s_event_log_line): string {
   return `${content.slice(0, k_line_maximum_length)}\r\n`;
 }
 
-export function halo_style_banner(version: string): string {
-  const rule = "=".repeat(k_halo_style_rule_length);
+export function halo3_style_banner(version: string): string {
+  const rule = "=".repeat(k_halo3_style_rule_length);
   return `\r\n\r\n${rule}\r\n${version}\r\n${rule}\r\n\r\n\r\n`;
 }
 

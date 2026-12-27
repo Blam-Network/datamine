@@ -56,9 +56,9 @@ import { temp_dirs } from "../../support/temp_dirs.ts";
 
 const k_start = new Date(2026, 9, 16, 12, 0, 0, 0);
 const k_version = "test build";
-const k_banner = build_banner(k_version);
-// Halo's layout, which most of these tests read; the default layout is Destiny's.
+// Halo 3's layout, which most of these tests read; the default layout is Destiny's.
 const k_halo_layout = "1.1";
+const k_banner = build_banner(k_version, k_halo_layout);
 
 const temp = temp_dirs("datamine-events-");
 const make_root = temp.make;

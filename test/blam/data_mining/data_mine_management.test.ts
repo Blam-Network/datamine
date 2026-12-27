@@ -43,8 +43,8 @@ import {
 import {
   read_datamine_file,
   read_datamine_upload,
-  type s_datamine_file,
-} from "../../../src/data_mine_reader.ts";
+} from "../../../src/data_mine_file/data_mine_file_reader.ts";
+import type { s_datamine_file } from "../../../src/data_mine_file/data_mine_file_types.ts";
 import { DatamineError } from "../../../src/datamine_error.ts";
 import { datamine_record_format_text } from "../../../src/reading/log_datamine.ts";
 import type {
@@ -161,9 +161,7 @@ function read(path: string): s_datamine_file {
 }
 
 const k_layouts: [string, s_data_mine_config_options][] = [
-  ["1.0", { layout: "1.0", byte_order: "big" }],
   ["1.1", { layout: "1.1", byte_order: "little" }],
-  ["2.0", { layout: "2.0", byte_order: "big" }],
   ["2.1", { layout: "2.1", byte_order: "big" }],
   ["3.1", { layout: "3.1", byte_order: "big" }],
 ];
@@ -331,6 +329,71 @@ describe.each(k_layouts)("%s files", (_name, profile) => {
     expect(statSync(path).size).toBe(header_size);
     data_mine_dispose();
     expect(statSync(path).size).toBeGreaterThan(header_size);
+  });
+});
+
+describe("halo2 files", () => {
+  const profile: s_data_mine_config_options = { layout: "halo2" };
+  const k_session = "Tue_09292026_163742@x64@pc@win@testbox";
+
+  function dmd_files(): string[] {
+    return readdirSync(datamine_directory(profile)).sort();
+  }
+
+  it("names its files after the session and numbers them", () => {
+    start(profile);
+    emit("one", 1);
+    data_mine_flush();
+    emit("two", 2);
+    data_mine_dispose();
+    expect(dmd_files()).toEqual([`${k_session}_0.dmd`, `${k_session}_1.dmd`]);
+  });
+
+  it("counts the records into the header when the file closes", () => {
+    start(profile);
+    emit("one", 1);
+    emit("two", 2);
+    data_mine_dispose();
+
+    const file = read(join(datamine_directory(profile), dmd_files()[0]));
+    expect(file.header).toMatchObject({
+      layout: "halo2",
+      byte_order: "little",
+      sessionid: k_session,
+      systemid: "x64@pc@win@testbox",
+      title: "datamine",
+      build_string: k_tracked_build.build_string,
+      record_count: 2,
+    });
+    expect(file.truncated_at).toBeUndefined();
+    const found = occurrences(file);
+    expect(found.map((entry) => entry.record.event_name)).toEqual([
+      "one",
+      "two",
+    ]);
+    expect(found[0].record).toMatchObject({
+      priority: 2,
+      event_name: "one",
+      event_date: filetime_from_date(k_date),
+    });
+  });
+
+  it("writes one of the game's own events as its struct", () => {
+    start(profile);
+    const datamine = new c_datamine(0, "_event_map_loaded", []);
+    datamine.add_string("map", "scenarios\\multi\\lockout\\lockout");
+    datamine.commit();
+    data_mine_dispose();
+
+    const file = read(join(datamine_directory(profile), dmd_files()[0]));
+    expect(occurrences(file)[0].record).toMatchObject({
+      event_name: "_event_map_loaded",
+      parameter_signature: "_data_type_map_loaded",
+    });
+    expect(occurrences(file)[0].record.parameters[0]).toMatchObject({
+      name: "map",
+      value: "scenarios\\multi\\lockout\\lockout",
+    });
   });
 });
 
@@ -509,7 +572,7 @@ describe("data_mine_upload", () => {
     body: Buffer.from("{}"),
   });
 
-  // A Halo-style upload server: it reads the whole multipart body, records the start of the
+  // A Halo 3 style upload server: it reads the whole multipart body, records the start of the
   // request and answers with the next of `answers`, repeating the last.
   function legacy_upload_server(answers: string[]): {
     port: Promise<number>;
@@ -726,7 +789,7 @@ describe("data_mine_upload", () => {
     ).toBe(true);
   });
 
-  it("sends a 3.1 file to an http server with fetch", async () => {
+  it("sends a file to an http server with fetch when told HTTP/1.1", async () => {
     const bodies: Buffer[] = [];
     const port = await servers.listen(
       http_server((req, res) => {
@@ -739,7 +802,10 @@ describe("data_mine_upload", () => {
         });
       })
     );
-    start(k_layout_3_1, { endpoint: { ...k_endpoint, port } });
+    start(k_layout_3_1, {
+      endpoint: { ...k_endpoint, port },
+      http_version: "1.1",
+    });
     emit("over the wire", 3);
     const result = await data_mine_upload();
     expect(result.uploaded).toBe(1);
@@ -761,15 +827,45 @@ describe("data_mine_upload", () => {
     expect(requests[0].startsWith("POST /ticket_drop HTTP/1.0\r\n")).toBe(true);
   });
 
-  it("takes an http version at initialize that beats the layout's", async () => {
+  it("sends a 3.1 file over the 1.0 writer too, and needs no DONE", async () => {
     const { port, requests } = legacy_upload_server(["{}"]);
     start(k_layout_3_1, {
       endpoint: { ...k_endpoint, port: await port },
-      http_version: "1.0",
     });
     emit("old school", 3);
     const result = await data_mine_upload();
     expect(result.uploaded).toBe(1);
+    expect(requests).toHaveLength(1);
     expect(requests[0].startsWith("POST /ticket_drop HTTP/1.0\r\n")).toBe(true);
+  });
+
+  it("takes any success status for a 3.1 file", async () => {
+    const { calls, transport } = stub_transport(() => ({
+      status: 204,
+      headers: {},
+      body: Buffer.alloc(0),
+    }));
+    start(k_layout_3_1, { endpoint: k_endpoint, transport });
+    emit("no content", 1);
+    expect((await data_mine_upload()).uploaded).toBe(1);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says an upload is from automation when the datamine is", async () => {
+    const { calls, transport } = stub_transport(accepted);
+    start(k_layout_3_1, { automation: true, endpoint: k_endpoint, transport });
+    emit("a test run", 1);
+    await data_mine_upload();
+    expect(calls[0].content_type).toBe(
+      "application/x-bungie-datamine-automation"
+    );
+  });
+
+  it("says nothing of automation otherwise", async () => {
+    const { calls, transport } = stub_transport(accepted);
+    start(k_layout_3_1, { endpoint: k_endpoint, transport });
+    emit("a player", 1);
+    await data_mine_upload();
+    expect(calls[0].content_type).toBe("application/x-bungie-datamine");
   });
 });

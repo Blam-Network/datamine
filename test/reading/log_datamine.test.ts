@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { filetime_from_date } from "../../src/blam/cseries/cseries_time.ts";
 import { e_event_level } from "../../src/blam/cseries/event_levels.ts";
-import type {
-  s_data_mine_header,
-  t_data_mine_header_layout,
-} from "../../src/blam/data_mining/data_mine_formats.ts";
 import {
   e_datamine_parameter_type,
   type s_datamine_parameter,
   type s_datamine_record,
 } from "../../src/blam/data_mining/data_mining.ts";
 import {
-  encode_datamine_file,
   read_datamine_file,
   read_datamine_upload,
-  type s_datamine_file,
-} from "../../src/data_mine_reader.ts";
+} from "../../src/data_mine_file/data_mine_file_reader.ts";
+import type {
+  s_data_mine_header,
+  s_datamine_file,
+  t_data_mine_header_layout,
+} from "../../src/data_mine_file/data_mine_file_types.ts";
+import { encode_datamine_file } from "../../src/data_mine_file/data_mine_file_writer.ts";
 import {
   datamine_record_format_text,
   log_entries_from_datamine,
@@ -89,6 +89,30 @@ describe("datamine_record_format_text", () => {
         })
       )
     ).toBe("a:b: someone joined with 3 of 4");
+  });
+
+  it("takes no parameter for a * width or precision", () => {
+    // The game stores the string of "%.*s" whole, and nothing for the length before it.
+    expect(
+      datamine_record_format_text(
+        make_record({
+          event_name: "design:hs: %s: %.*s, line %d",
+          parameters: [text("not a script name"), text("(sleep 30)"), long(7)],
+        })
+      )
+    ).toBe("design:hs: not a script name: (sleep 30), line 7");
+    expect(
+      datamine_record_format_text(
+        make_record({
+          event_name: "a: [%*d] [%-*.*f] [%5.2f] 100%%",
+          parameters: [
+            long(4),
+            { name: "", type: e_datamine_parameter_type.float, value: 1.5 },
+            { name: "", type: e_datamine_parameter_type.float, value: 2.25 },
+          ],
+        })
+      )
+    ).toBe("a: [4] [1.500000] [ 2.25] 100%");
   });
 
   it("skips the named parameters the bridge adds", () => {

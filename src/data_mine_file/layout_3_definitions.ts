@@ -1,10 +1,14 @@
+// Layout 3.1 writes an event's name, categories and parameter names once per file, as a
+// definition, and after that only its values. This is the table of registered events, and
+// what one file has of it.
+
+import type { s_datamine_record } from "../blam/data_mining/data_mining.ts";
+import type { t_byte_order } from "../struct_io.ts";
+import type { s_datamine_definition_v3 } from "./data_mine_file_types.ts";
 import {
   encode_datamine_definition_v3,
   encode_datamine_occurrence_v3,
-  type s_datamine_definition_v3,
-} from "./blam/data_mining/data_mine_formats.ts";
-import type { s_datamine_record } from "./blam/data_mining/data_mining.ts";
-import type { t_byte_order } from "./struct_io.ts";
+} from "./layout_3.ts";
 
 export const k_maximum_registered_events = 0x20_00;
 

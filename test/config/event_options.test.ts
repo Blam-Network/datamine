@@ -39,6 +39,7 @@ describe("events_config_resolve", () => {
       session_suffix: undefined,
       debug_log_includes_unfiled: false,
       full_log: true,
+      html: false,
       datamine_log: false,
       uncategorized_log: false,
       root_debug_log: false,

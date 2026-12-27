@@ -1,20 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { e_event_level } from "../../src/blam/cseries/event_levels.ts";
 import { build_networking_buffer_for_log } from "../../src/blam/cseries/event_log_format.ts";
-import type { t_data_mine_header_layout } from "../../src/blam/data_mining/data_mine_formats.ts";
-import { encode_datamine_file } from "../../src/data_mine_reader.ts";
-import {
-  c_log_text_parser,
-  log_detect_format,
-  log_detect_text_format,
-} from "../../src/reading/log_text_parser.ts";
+import type { t_data_mine_header_layout } from "../../src/data_mine_file/data_mine_file_types.ts";
+import { encode_datamine_file } from "../../src/data_mine_file/data_mine_file_writer.ts";
+import { c_log_text_parser } from "../../src/log_text/log_text_parser.ts";
+import { log_detect_text_format } from "../../src/log_text/log_text_styles.ts";
+import { log_detect_format } from "../../src/reading/log_detect.ts";
 import type { t_byte_order } from "../../src/struct_io.ts";
 import { zip_create_single_entry } from "../../src/transport/zip_writer.ts";
 import {
   destiny_style_banner,
   destiny_style_line,
-  halo_style_banner,
-  halo_style_line,
+  halo3_style_banner,
+  halo3_style_line,
 } from "../fixtures/game_report_lines.ts";
 import {
   k_line_date as k_date,
@@ -27,9 +25,9 @@ const k_tiger_version = "alpha tiger release_internal xenon 1.2.3.4.alpha";
 
 function halo_file(): string {
   return (
-    halo_style_banner(k_halo_version) +
-    halo_style_line(make_line()) +
-    halo_style_line(
+    halo3_style_banner(k_halo_version) +
+    halo3_style_line(make_line()) +
+    halo3_style_line(
       make_line({
         event_index: 62,
         game_time: 1234,
@@ -38,7 +36,7 @@ function halo_file(): string {
         text: "design:hs: thread cam attempted to access unplaced object",
       })
     ) +
-    halo_style_line(
+    halo3_style_line(
       make_line({
         event_index: 63,
         level: e_event_level.error,
@@ -47,10 +45,10 @@ function halo_file(): string {
         context: "[(game)match:(ui)lobby]",
       })
     ) +
-    halo_style_line(
+    halo3_style_line(
       make_line({ event_index: 64, level: e_event_level.status, text: "hi" })
     ) +
-    halo_style_line(
+    halo3_style_line(
       make_line({
         event_index: 65,
         level: e_event_level.critical,
@@ -60,10 +58,10 @@ function halo_file(): string {
   );
 }
 
-describe("halo style logs", () => {
-  it("parses what halo_style_line writes", () => {
+describe("halo 3 style logs", () => {
+  it("parses what halo3_style_line writes", () => {
     const { entries, parser, sessions } = parse_all(halo_file());
-    expect(parser.format).toBe("halo_style_log");
+    expect(parser.format).toBe("halo3_style_log");
     expect(parser.banner_version).toBe(k_halo_version);
     expect(entries).toHaveLength(5);
     expect(sessions).toHaveLength(1);
@@ -112,13 +110,13 @@ describe("halo style logs", () => {
 
   it("appends continuation lines and keeps blank lines between them", () => {
     const text =
-      halo_style_line(
+      halo3_style_line(
         make_line({
           text: "a: first line\nsecond line\n\nthird line",
           context: "[(x)y]",
         })
       ) +
-      halo_style_line(make_line({ event_index: 62, text: "b: next" })) +
+      halo3_style_line(make_line({ event_index: 62, text: "b: next" })) +
       "\r\n\r\n";
     const { entries } = parse_all(text);
     expect(entries).toHaveLength(2);
@@ -131,11 +129,11 @@ describe("halo style logs", () => {
   });
 
   it("holds an entry back until the next one starts", () => {
-    const parser = new c_log_text_parser("halo_style_log");
+    const parser = new c_log_text_parser("halo3_style_log");
     const lines = [
-      halo_style_line(make_line({ event_index: 1 })),
-      halo_style_line(make_line({ event_index: 2 })),
-      halo_style_line(make_line({ event_index: 3 })),
+      halo3_style_line(make_line({ event_index: 1 })),
+      halo3_style_line(make_line({ event_index: 2 })),
+      halo3_style_line(make_line({ event_index: 3 })),
     ];
     expect(parser.push(lines[0])).toEqual([]);
     expect(parser.push(lines[1]).map((entry) => entry.event_index)).toEqual([
@@ -158,7 +156,7 @@ describe("halo style logs", () => {
   });
 
   it("takes a CRLF split across chunks and a last line with no line ending", () => {
-    const line = halo_style_line(make_line()).replace(/\r\n$/, "");
+    const line = halo3_style_line(make_line()).replace(/\r\n$/, "");
     const parser = new c_log_text_parser();
     expect(parser.push(`${line}\r`)).toEqual([]);
     expect(parser.push("\n")).toEqual([]);
@@ -168,9 +166,9 @@ describe("halo style logs", () => {
   });
 
   it("drops the cut-off start of a trimmed file", () => {
-    const text = `2 to287 S- alc70.0kb loss  0/ 2/10\r\n${halo_style_line(make_line())}`;
+    const text = `2 to287 S- alc70.0kb loss  0/ 2/10\r\n${halo3_style_line(make_line())}`;
     const { entries, parser } = parse_all(text);
-    expect(parser.format).toBe("halo_style_log");
+    expect(parser.format).toBe("halo3_style_log");
     expect(entries).toHaveLength(1);
     expect(entries[0].line).toBe(2);
   });
@@ -178,8 +176,8 @@ describe("halo style logs", () => {
   it("ends an entry at a banner in the middle of an appended file", () => {
     const text =
       halo_file() +
-      halo_style_banner("second run") +
-      halo_style_line(make_line({ event_index: 1, text: "c: new" }));
+      halo3_style_banner("second run") +
+      halo3_style_line(make_line({ event_index: 1, text: "c: new" }));
     const { entries, parser } = parse_all(text);
     expect(entries).toHaveLength(6);
     expect(entries[4].text).toBe("boom: details");
@@ -189,10 +187,10 @@ describe("halo style logs", () => {
 
   it("makes one session row per banner, in place", () => {
     const text =
-      halo_style_banner("first run") +
-      halo_style_line(make_line({ text: "a: one" })) +
-      halo_style_banner("second run") +
-      halo_style_line(make_line({ text: "b: two" }));
+      halo3_style_banner("first run") +
+      halo3_style_line(make_line({ text: "a: one" })) +
+      halo3_style_banner("second run") +
+      halo3_style_line(make_line({ text: "b: two" }));
     const { all } = parse_all(text);
     expect(all.map((entry) => entry.kind ?? "event")).toEqual([
       "session",
@@ -208,7 +206,7 @@ describe("halo style logs", () => {
   it("starts an entry for a timestamped line it cannot read further", () => {
     const { entries } = parse_all(
       "10.16.26 00:53:27.067 0000061 something odd\r\n",
-      "halo_style_log"
+      "halo3_style_log"
     );
     expect(entries).toHaveLength(1);
     expect(entries[0].date_text).toBe("10.16.26 00:53:27.067");
@@ -329,7 +327,7 @@ describe("datamine text", () => {
 
 describe("format detection", () => {
   it("tells the text formats apart", () => {
-    expect(log_detect_text_format(halo_file())).toBe("halo_style_log");
+    expect(log_detect_text_format(halo_file())).toBe("halo3_style_log");
     expect(
       log_detect_text_format(
         destiny_style_banner("v") + destiny_style_line(make_line())
@@ -349,8 +347,8 @@ describe("format detection", () => {
     expect(log_detect_text_format(destiny_style_banner("v"))).toBe(
       "destiny_style_log"
     );
-    expect(log_detect_text_format(halo_style_banner("v"))).toBe(
-      "halo_style_log"
+    expect(log_detect_text_format(halo3_style_banner("v"))).toBe(
+      "halo3_style_log"
     );
     expect(
       log_detect_text_format("just some text\nand more\n")
@@ -421,9 +419,9 @@ describe("log_detect_format", () => {
     expect(
       log_detect_format(
         "debug.txt",
-        encode(halo_style_banner("v") + halo_style_line(make_line()))
+        encode(halo3_style_banner("v") + halo3_style_line(make_line()))
       )
-    ).toBe("halo_style_log");
+    ).toBe("halo3_style_log");
     expect(
       log_detect_format(
         "debug.txt",

@@ -1,7 +1,8 @@
 // Event log files. Each log is opened on demand, kept open, recreated or trimmed on its first
 // open of the process, and gets the banner before its first line. Logs that resolve to one
 // file are one log, so a line is never written to a file twice. The files need node:fs; with
-// write_files off nothing here touches it, so the set also runs in a browser.
+// write_files off nothing here touches it, so the set also runs in a browser. With the html
+// option the same files are HTML reports, as the tools of Halo 2 for PC write them.
 import {
   event_log_definitions,
   event_log_directory,
@@ -9,6 +10,12 @@ import {
   type s_event_log_file,
   type s_events_config,
 } from "../../config/event_options.ts";
+import {
+  k_log_html_report_end,
+  log_html_report_banner,
+  log_html_report_file_name,
+  log_html_report_line,
+} from "../../log_text/log_html.ts";
 import { node_builtin_required } from "../../platform/node_builtins.ts";
 import { text_encode } from "../../platform/text.ts";
 import type { s_clock } from "./cseries_time.ts";
@@ -86,7 +93,12 @@ export class c_event_log_set {
       };
     }
     this.m_session_started = options.clock.now();
-    this.m_banner = build_banner(options.config.version_string);
+    this.m_banner = build_banner(
+      options.config.version_string,
+      options.config.layout,
+      this.m_session_started,
+      options.config.date_utc
+    );
     // Register the primary logs in order, so the first one to reach a file decides how it is
     // opened.
     for (const definition of event_log_definitions(options.config)) {
@@ -98,7 +110,8 @@ export class c_event_log_set {
     return this.m_session_started;
   }
 
-  // Absolute path of a log file for this layout.
+  // Absolute path of a log file for this layout. An HTML report is named .html where the log
+  // is named .txt.
   path_of(file: s_event_log_file): string {
     const key = [file.name, file.place_in_root ? 1 : 0].join("\0");
     let path = this.m_paths.get(key);
@@ -113,7 +126,9 @@ export class c_event_log_set {
             file,
             this.m_session_started
           ),
-          file.name
+          this.m_options.config.html
+            ? log_html_report_file_name(file.name)
+            : file.name
         )
       );
       this.m_paths.set(key, path);
@@ -169,8 +184,28 @@ export class c_event_log_set {
     this.m_pending_bytes = 0;
   }
 
-  // Flushes and closes every file. They reopen in append mode if written to again.
+  // What the process does last: writes what is cached and ends the HTML reports.
+  finish(): void {
+    this.flush();
+    if (!this.m_options.config.html) {
+      return;
+    }
+    for (const state of this.m_logs.values()) {
+      // A file that is written to after this starts a report of its own, as the next run does.
+      if (state.banner_written && this.open(state)) {
+        state.banner_written = false;
+        this.write_data(state, k_log_html_report_end);
+      }
+    }
+  }
+
+  // Finishes and closes every file. They reopen in append mode if written to again.
   close(): void {
+    this.finish();
+    this.files_close();
+  }
+
+  private files_close(): void {
     this.flush();
     for (const state of this.m_logs.values()) {
       if (state.fd !== undefined) {
@@ -191,7 +226,8 @@ export class c_event_log_set {
   // Copies every log and thrown_away_events.txt into the error snapshot directory, emptying
   // it first. Returns the copies.
   snapshot(): string[] {
-    this.close();
+    // The reports go on after the copy, so they are not ended here.
+    this.files_close();
     const io = this.m_io;
     if (!io) {
       return [];
@@ -290,10 +326,11 @@ export class c_event_log_set {
     if (!this.open(state)) {
       return;
     }
-    let data = text;
+    const { html } = this.m_options.config;
+    let data = html ? log_html_report_line(text) : text;
     if (!state.banner_written) {
       state.banner_written = true;
-      data = this.m_banner + text;
+      data = this.banner_of(state) + data;
     }
     if (this.m_options.write_mode === "immediate") {
       this.write_data(state, data);
@@ -310,6 +347,17 @@ export class c_event_log_set {
       );
       this.m_timer.unref();
     }
+  }
+
+  // The text banner, or the head and the banner of an HTML report, which names its file.
+  private banner_of(state: s_event_log_state): string {
+    if (!(this.m_options.config.html && this.m_io)) {
+      return this.m_banner;
+    }
+    return log_html_report_banner(
+      this.m_io.path.basename(state.path),
+      this.m_banner
+    );
   }
 
   private flush_state(state: s_event_log_state): void {

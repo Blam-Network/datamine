@@ -108,17 +108,6 @@ export {
   event_response_test,
 } from "./blam/cseries/event_response.ts";
 export type { t_event_spam_mode } from "./blam/cseries/event_spam.ts";
-// File formats
-export type {
-  s_data_mine_header,
-  s_datamine_definition_v3,
-  t_data_mine_header_layout,
-} from "./blam/data_mining/data_mine_formats.ts";
-export {
-  encode_data_mine_header,
-  k_data_mine_header_layout_sizes,
-  k_data_mine_header_layouts,
-} from "./blam/data_mining/data_mine_formats.ts";
 // Datamine
 export type {
   s_datamine_game_info,
@@ -134,6 +123,7 @@ export {
 } from "./blam/data_mining/data_mining.ts";
 export type {
   s_data_mine_config_options,
+  s_data_mine_file_name_context,
   s_data_mine_header_extra,
   s_data_mine_layout_behaviour,
   s_data_mine_upload_settings,
@@ -142,6 +132,8 @@ export type {
 export {
   data_mine_layout_behaviour,
   k_data_mine_file_extension,
+  k_data_mine_upload_content_type,
+  k_data_mine_upload_content_type_automation,
   k_untracked_build_number,
   k_untracked_build_string,
 } from "./config/data_mine_options.ts";
@@ -150,19 +142,41 @@ export type {
   s_events_initialize_options,
 } from "./config/event_options.ts";
 export type {
+  s_datamine_read_options,
+  s_datamine_record_read,
+  s_datamine_records_read,
+} from "./data_mine_file/data_mine_file_reader.ts";
+export {
+  c_datamine_file_reader,
+  read_datamine_file,
+  read_datamine_upload,
+} from "./data_mine_file/data_mine_file_reader.ts";
+// File formats
+export type {
+  s_data_mine_data_type,
+  s_data_mine_header,
+  s_datamine_definition_v3,
   s_datamine_file,
   s_datamine_file_definition,
   s_datamine_file_event,
   s_datamine_file_occurrence,
   s_datamine_file_record,
-  s_datamine_read_options,
-} from "./data_mine_reader.ts";
+  t_data_mine_header_layout,
+} from "./data_mine_file/data_mine_file_types.ts";
+export { k_data_mine_header_layouts } from "./data_mine_file/data_mine_file_types.ts";
 export {
+  encode_data_mine_header,
   encode_datamine_file,
-  read_datamine_file,
-  read_datamine_upload,
-} from "./data_mine_reader.ts";
+} from "./data_mine_file/data_mine_file_writer.ts";
+export { k_data_mine_header_maximum_size } from "./data_mine_file/data_mine_layouts.ts";
 export { DatamineError } from "./datamine_error.ts";
+export {
+  k_log_html_report_end,
+  k_log_html_report_extension,
+  log_html_report_banner,
+  log_html_report_file_name,
+  log_html_report_line,
+} from "./log_text/log_html.ts";
 export type {
   s_log_category_count,
   s_log_category_split,
@@ -181,13 +195,16 @@ export {
   c_log_text_parser,
   datamine_record_format_text,
   k_log_source_format_names,
+  k_log_text_formats,
   log_category_split,
   log_detect_format,
   log_detect_text_format,
   log_entries_from_datamine,
+  log_entry_from_datamine,
   log_header_from_datamine,
   log_level_from_text,
   log_level_name,
+  log_session_from_datamine,
   log_session_info_build,
   report_folder_parse,
 } from "./reading/index.ts";

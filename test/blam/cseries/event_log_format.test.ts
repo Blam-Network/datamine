@@ -70,7 +70,7 @@ describe("format_event_for_log, Destiny style", () => {
   });
 });
 
-describe("format_event_for_log, Halo style", () => {
+describe("format_event_for_log, Halo 3 style", () => {
   it("writes every column in order", () => {
     expect(
       format_event_for_log(
@@ -90,7 +90,7 @@ describe("format_event_for_log, Halo style", () => {
 
   it("is the same for every layout but 3.1", () => {
     const line = make_line({ text: "a: b" });
-    for (const layout of ["1.0", "1.1", "2.0", "2.1"] as const) {
+    for (const layout of ["1.1", "2.1"] as const) {
       expect(format_event_for_log(line, layout)).toBe(
         format_event_for_log(line, "1.1")
       );
@@ -202,7 +202,7 @@ describe("format_console_line", () => {
     ).toBe("warning  low on cheese");
   });
 
-  it("prints upper case severities for Halo's layouts", () => {
+  it("prints upper case severities for Halo 3's layouts", () => {
     expect(
       format_console_line(
         {
@@ -234,6 +234,15 @@ describe("build_banner", () => {
     expect(build_banner("web-tiger 1.0")).toBe(
       `${rule}\r\nweb-tiger 1.0\r\n${rule}\r\n\r\n`
     );
+  });
+
+  it("is the games' own for Halo 3's layouts: blank lines and a 92 column rule", () => {
+    const rule = "=".repeat(92);
+    for (const layout of ["1.1", "2.1"] as const) {
+      expect(build_banner("web-tiger 1.0", layout)).toBe(
+        `\r\n\r\n${rule}\r\nweb-tiger 1.0\r\n${rule}\r\n\r\n\r\n`
+      );
+    }
   });
 });
 

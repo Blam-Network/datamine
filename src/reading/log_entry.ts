@@ -5,24 +5,30 @@ import {
   e_event_level,
   k_event_level_names,
 } from "../blam/cseries/event_levels.ts";
-import type { t_data_mine_header_layout } from "../blam/data_mining/data_mine_formats.ts";
 import type { e_datamine_parameter_type } from "../blam/data_mining/data_mining.ts";
+import type { t_data_mine_header_layout } from "../data_mine_file/data_mine_file_types.ts";
 import type { t_byte_order } from "../struct_io.ts";
 
-// halo_style_log and destiny_style_log are the two line styles of the report files, the ones
-// this package writes and the games' own.
+// halo3_style_log and destiny_style_log are the two line styles of the report files, the ones
+// this package writes and the games' own. halo2_style_log is the older one of Halo 2, from before
+// the event system. html_log is any of them wrapped in HTML, as Halo 2's PC tools of 2007 write
+// their reports.
 export type t_log_source_format =
-  | "halo_style_log"
+  | "halo3_style_log"
   | "destiny_style_log"
+  | "halo2_style_log"
   | "datamine_text"
+  | "html_log"
   | "datamine_binary"
   | "datamine_upload";
 
 // Display names, by format.
 export const k_log_source_format_names: Record<t_log_source_format, string> = {
-  halo_style_log: "Halo style event log",
+  halo3_style_log: "Halo 3 style event log",
   destiny_style_log: "Destiny style event log",
+  halo2_style_log: "Halo 2 style event log",
   datamine_text: "Datamine text export",
+  html_log: "HTML event log",
   datamine_binary: "Datamine file",
   datamine_upload: "Datamine upload (zip)",
 };
@@ -43,7 +49,7 @@ export interface s_log_entry_session {
 // The formats that are lines of text, which c_log_text_parser can read.
 export type t_log_text_format = Extract<
   t_log_source_format,
-  "halo_style_log" | "destiny_style_log" | "datamine_text"
+  "halo3_style_log" | "destiny_style_log" | "halo2_style_log" | "datamine_text"
 >;
 
 export interface s_log_entry_parameter {

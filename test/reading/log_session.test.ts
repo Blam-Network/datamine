@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { e_event_level } from "../../src/blam/cseries/event_levels.ts";
+import { c_log_text_parser } from "../../src/log_text/log_text_parser.ts";
 import type { s_log_entry } from "../../src/reading/log_entry.ts";
 import {
   log_session_info_build,
   report_folder_parse,
 } from "../../src/reading/log_session.ts";
-import { c_log_text_parser } from "../../src/reading/log_text_parser.ts";
 
 function make_entry(overrides: Partial<s_log_entry>): s_log_entry {
   return {

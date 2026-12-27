@@ -1,0 +1,7 @@
+
+
+12.27.26 17:48:34.933  guerilla  debug pc 02.05.03.1968  May  3 2003 23:53:46 ----------------------------------------------
+12.27.26 17:48:34.938  synthetic sample: tag_load failed for 'objects\example\example'
+12.27.26 17:48:34.988  synthetic sample: first line
+second line of the same entry
+12.27.26 17:48:35.034  d:\example\path.txt could not be opened

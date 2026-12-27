@@ -19,7 +19,7 @@ import {
   type t_event_response_flags,
 } from "../blam/cseries/event_response.ts";
 import type { t_event_spam_mode } from "../blam/cseries/event_spam.ts";
-import type { t_data_mine_header_layout } from "../blam/data_mining/data_mine_formats.ts";
+import type { t_data_mine_header_layout } from "../data_mine_file/data_mine_file_types.ts";
 import { node_builtin_required } from "../platform/node_builtins.ts";
 
 export const k_event_reports_directory = "reports";
@@ -53,13 +53,17 @@ export interface s_events_initialize_options {
   debug_log_includes_unfiled?: boolean;
   // debug_full.txt, every event that is logged. Default true.
   full_log?: boolean;
+  // Write the report files as HTML, as Halo 2's PC tools of 2007 do: debug.html where there
+  // would be debug.txt, and so for every report file. The lines are those of the layout.
+  // Default false.
+  html?: boolean;
   // Default all error.
   initial_levels?: Partial<s_event_initial_levels>;
   // Flush the logs synchronously when the process exits. Default true.
   install_exit_flush?: boolean;
-  // The datamine header layout the log lines are written for: "3.1" gives Destiny's lines, every
-  // other layout Halo's, see data_mine_layout_behaviour. Pass the same layout to the datamine; the
-  // two are not tied together. Default "3.1".
+  // The datamine header layout the log lines are written for: "3.1" gives Destiny's lines, "halo2"
+  // Halo 2's and every other layout Halo 3's, see data_mine_layout_behaviour. Pass the same layout
+  // to the datamine; the two are not tied together. Default "3.1".
   layout?: t_data_mine_header_layout;
   // Shown in the live server's hello. Default none.
   name?: string;
@@ -101,6 +105,7 @@ export interface s_events_config {
   date_utc: boolean;
   debug_log_includes_unfiled: boolean;
   full_log: boolean;
+  html: boolean;
   initial_levels: s_event_initial_levels;
   layout: t_data_mine_header_layout;
   name: string | undefined;
@@ -140,6 +145,7 @@ export function events_config_resolve(
     session_suffix: options.session_suffix,
     debug_log_includes_unfiled: options.debug_log_includes_unfiled ?? false,
     full_log: options.full_log ?? true,
+    html: options.html ?? false,
     datamine_log: options.datamine_log ?? false,
     uncategorized_log: options.uncategorized_log ?? false,
     root_debug_log: options.root_debug_log ?? false,

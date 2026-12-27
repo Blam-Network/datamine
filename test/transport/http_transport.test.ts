@@ -331,14 +331,14 @@ describe("http_transport_select", () => {
   const custom: t_http_transport = () =>
     Promise.reject(new DatamineError("unused"));
 
-  it("prefers an explicit transport, then the 1.0 writer for 1.0, else fetch", () => {
+  it("prefers an explicit transport, then fetch for 1.1, else the 1.0 writer", () => {
     expect(
       http_transport_select({ transport: custom, http_version: "1.0" })
     ).toBe(custom);
     expect(http_transport_select({ http_version: "1.0" })).toBe(
       http_transport_1_0
     );
-    expect(http_transport_select({})).toBe(http_transport_fetch);
+    expect(http_transport_select({})).toBe(http_transport_1_0);
     expect(http_transport_select({ http_version: "1.1" })).toBe(
       http_transport_fetch
     );

@@ -24,25 +24,26 @@ describe("data_mine_layout_behaviour", () => {
     expect(behaviour.bridge_root_category).toBeUndefined();
     expect(behaviour.bridge_session_parameters).toBe(false);
     expect(behaviour.session_id_sequence).toBe(true);
-    expect(behaviour.upload_http_version).toBe("1.1");
     expect(behaviour.upload_success(response("{}"))).toBe(true);
+    // Any success status will do, and the body isn't looked at.
+    expect(behaviour.upload_success(response("", 204))).toBe(true);
+    expect(behaviour.upload_success(response("", 299))).toBe(true);
+    expect(behaviour.upload_success(response("", 300))).toBe(false);
+    expect(behaviour.upload_success(response("", 199))).toBe(false);
     expect(behaviour.upload_success(response("", 404))).toBe(false);
   });
 
   it.each([
-    "1.0",
     "1.1",
-    "2.0",
     "2.1",
-  ] as const)("gives %s the Halo behaviour", (layout) => {
+  ] as const)("gives %s the Halo 3 behaviour", (layout) => {
     const behaviour = data_mine_layout_behaviour(layout);
-    expect(behaviour.line_style).toBe("halo");
+    expect(behaviour.line_style).toBe("halo3");
     expect(behaviour.event_index_start).toBe(1);
     expect(behaviour.signature_strip_trailing_separator).toBe(true);
     expect(behaviour.bridge_root_category).toBe("root");
     expect(behaviour.bridge_session_parameters).toBe(true);
     expect(behaviour.session_id_sequence).toBe(false);
-    expect(behaviour.upload_http_version).toBe("1.0");
     expect(behaviour.upload_success(response("DONE"))).toBe(true);
     expect(behaviour.upload_success(response("{}"))).toBe(false);
     expect(behaviour.upload_success(response("DONE", 500))).toBe(false);
@@ -73,7 +74,7 @@ describe("data_mine_config_resolve", () => {
       entry_name: "compressed.dat",
       extra_headers: [],
       header_quoting: "plain",
-      http_version: "1.1",
+      http_version: "1.0",
       multipart_filename: "upload_temp.zip",
       retry_count: 3,
       retry_delay_ms: 0,
@@ -93,10 +94,37 @@ describe("data_mine_config_resolve", () => {
     expect(config.bridge.root_category).toBe("root");
   });
 
-  it("lets an http version override the layout's", () => {
-    expect(data_mine_config_resolve({}, "1.0").upload.http_version).toBe("1.0");
+  it.each([
+    "halo2",
+    "1.1",
+    "2.1",
+    "3.1",
+  ] as const)("posts %s files as HTTP/1.0 unless told 1.1", (layout) => {
+    expect(data_mine_config_resolve({ layout }).upload.http_version).toBe(
+      "1.0"
+    );
     expect(
-      data_mine_config_resolve({ layout: "1.1" }, "1.1").upload.http_version
+      data_mine_config_resolve({ layout }, "1.1").upload.http_version
     ).toBe("1.1");
+  });
+
+  it("says in the content type that a datamine is from automation", () => {
+    expect(data_mine_config_resolve({}).automation).toBe(false);
+    const config = data_mine_config_resolve({ automation: true });
+    expect(config.automation).toBe(true);
+    expect(config.upload.content_type).toBe(
+      "application/x-bungie-datamine-automation"
+    );
+    expect(
+      data_mine_config_resolve({ automation: true, layout: "1.1" }).upload
+        .content_type
+    ).toBe("application/x-bungie-datamine-automation");
+    // A content type of your own still wins.
+    expect(
+      data_mine_config_resolve({
+        automation: true,
+        upload: { content_type: "x/y" },
+      }).upload.content_type
+    ).toBe("x/y");
   });
 });

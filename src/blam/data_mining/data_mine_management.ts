@@ -11,15 +11,16 @@ import {
 import { join } from "node:path";
 import {
   data_mine_config_resolve,
-  k_data_mine_file_extension,
   k_untracked_build_number,
   type s_data_mine_config,
   type s_data_mine_config_options,
 } from "../../config/data_mine_options.ts";
+import type { s_data_mine_write_state } from "../../data_mine_file/data_mine_file_types.ts";
+import { data_mine_layout_codec } from "../../data_mine_file/data_mine_layouts.ts";
 import {
   c_datamine_definition_file_state,
   c_datamine_definition_registry,
-} from "../../data_mine_definitions.ts";
+} from "../../data_mine_file/layout_3_definitions.ts";
 import { DatamineError } from "../../datamine_error.ts";
 import { datamine_globals_get } from "../../datamine_globals.ts";
 import {
@@ -46,10 +47,6 @@ import {
 } from "../networking/tools/network_debug_dump.ts";
 import { c_network_webstats } from "../networking/tools/network_webstats.ts";
 import {
-  encode_data_mine_header,
-  encode_datamine_event_record,
-} from "./data_mine_formats.ts";
-import {
   c_datamine,
   data_mining_configure,
   type s_datamine_game_info,
@@ -71,7 +68,7 @@ export interface s_data_mine_initialize_options
   endpoint?: s_http_endpoint;
   game_info?: () => s_datamine_game_info;
   // The request writer for uploads: "1.0" writes the exact bytes the games send, "1.1" goes
-  // through fetch. The layout picks one when this is left out.
+  // through fetch. Default "1.0".
   http_version?: t_http_version;
   // Flush the buffer synchronously when the process exits.
   install_exit_flush?: boolean;
@@ -114,7 +111,11 @@ interface s_data_mine_globals {
   exit_handler: (() => void) | undefined;
   fd: number | undefined;
   file_bytes: number;
+  // Counts up with every file of the session.
+  file_index: number;
   file_records: number;
+  // Records as the layout wrote them, which can be more than were committed.
+  file_records_written: number;
   file_state: c_datamine_definition_file_state;
   flush_timer: NodeJS.Timeout | undefined;
   initialized: boolean;
@@ -129,6 +130,8 @@ interface s_data_mine_globals {
   upload_promise: Promise<s_data_mine_upload_result> | undefined;
   upload_timer: NodeJS.Timeout | undefined;
   webstats: c_network_webstats;
+  // What the layout keeps for the file being written.
+  write_state: s_data_mine_write_state | undefined;
 }
 
 function rand_default(): number {
@@ -159,6 +162,8 @@ function globals_create(): s_data_mine_globals {
     fd: undefined,
     current_file: undefined,
     file_bytes: 0,
+    file_index: 0,
+    file_records_written: 0,
     file_records: 0,
     buffer: Buffer.alloc(k_data_mine_buffer_size),
     buffer_length: 0,
@@ -168,6 +173,7 @@ function globals_create(): s_data_mine_globals {
     exit_handler: undefined,
     upload_promise: undefined,
     webstats: new c_network_webstats(),
+    write_state: undefined,
   };
 }
 
@@ -220,21 +226,29 @@ function buffer_write(state: s_data_mine_globals, bytes: Uint8Array): void {
 
 function header_write(state: s_data_mine_globals): void {
   const { config } = state;
-  const extra = config.header_extra ?? {};
+  const header = {
+    layout: config.layout,
+    byte_order: config.byte_order,
+    sessionid: state.session_id,
+    build_string: config.build_string,
+    build_number: config.build_number,
+    systemid: state.system_id,
+    title: config.title,
+    session_start_date: state.session_start_date,
+    ...(config.header_extra ?? {}),
+  };
+  state.write_state = {
+    header,
+    byte_order: config.byte_order,
+    encoding: config.text_encoding,
+    definitions: new Map(),
+    registry: state.registry,
+    defined: state.file_state,
+  };
   buffer_write(
     state,
-    encode_data_mine_header(
-      {
-        layout: config.layout,
-        byte_order: config.byte_order,
-        sessionid: state.session_id,
-        build_string: config.build_string,
-        build_number: config.build_number,
-        systemid: state.system_id,
-        title: config.title,
-        session_start_date: state.session_start_date,
-        ...extra,
-      },
+    data_mine_layout_codec(config.layout).header_encode(
+      header,
       config.text_encoding
     )
   );
@@ -243,7 +257,11 @@ function header_write(state: s_data_mine_globals): void {
 function file_path_pick(state: s_data_mine_globals): string {
   let path: string;
   do {
-    path = join(state.directory, state.config.file_name(state.rand));
+    const name = state.config.file_name(state.rand, {
+      index: state.file_index++,
+      session_id: state.session_id,
+    });
+    path = join(state.directory, name);
   } while (existsSync(path));
   return path;
 }
@@ -266,9 +284,25 @@ function file_open_next(state: s_data_mine_globals): boolean {
   state.current_file = path;
   state.file_bytes = 0;
   state.file_records = 0;
+  state.file_records_written = 0;
   state.file_state.reset();
   header_write(state);
   return true;
+}
+
+// Where the layout's header says how many records follow, that is only known now.
+function header_patch(state: s_data_mine_globals, fd: number): void {
+  const { write_state } = state;
+  const codec = data_mine_layout_codec(state.config.layout);
+  if (!(write_state && codec.header_patch)) {
+    return;
+  }
+  const patch = codec.header_patch(write_state, state.file_records_written);
+  try {
+    writeSync(fd, patch.bytes, 0, patch.bytes.length, patch.offset);
+  } catch (error) {
+    write_error_report(state, error);
+  }
 }
 
 function file_close(state: s_data_mine_globals): void {
@@ -276,6 +310,7 @@ function file_close(state: s_data_mine_globals): void {
     return;
   }
   buffer_flush(state);
+  header_patch(state, state.fd);
   try {
     closeSync(state.fd);
   } catch (error) {
@@ -332,6 +367,7 @@ export function data_mine_initialize(
   state.rotate_bytes = options.rotate_bytes;
   state.system_id = system_id;
   state.session_start_date = filetime_from_date(start);
+  state.file_index = 0;
   state.session_id =
     options.session_id ??
     netdebug_build_sessionid(
@@ -460,24 +496,14 @@ export function data_mine_insert_record(record: s_datamine_record): void {
     return;
   }
 
-  const { config } = state;
-  if (config.layout === "3.1") {
-    for (const bytes of state.file_state.encode_record_v3(
-      record,
-      state.registry,
-      config.byte_order
-    )) {
-      buffer_write(state, bytes);
-    }
-  } else {
-    buffer_write(
-      state,
-      encode_datamine_event_record(
-        record,
-        config.byte_order,
-        config.text_encoding
-      )
-    );
+  const { write_state } = state;
+  if (!write_state) {
+    return;
+  }
+  const codec = data_mine_layout_codec(state.config.layout);
+  for (const bytes of codec.record_write(write_state, record)) {
+    buffer_write(state, bytes);
+    state.file_records_written++;
   }
   state.file_records++;
 
@@ -520,7 +546,7 @@ export function data_mine_flush(): void {
 function uploadable_files(state: s_data_mine_globals): string[] {
   try {
     return readdirSync(state.directory)
-      .filter((name) => name.endsWith(k_data_mine_file_extension))
+      .filter((name) => name.endsWith(state.config.behaviour.file_extension))
       .sort()
       .map((name) => join(state.directory, name));
   } catch {

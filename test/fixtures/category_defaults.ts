@@ -4,7 +4,7 @@ import {
   k_event_level_none,
 } from "../../src/blam/cseries/event_levels.ts";
 
-// Halo-style: colors, netbuf format on networking, files inherited from the parent.
+// Halo 3 style: colors, netbuf format on networking, files inherited from the parent.
 export const k_test_category_defaults: readonly s_event_category_default_configuration[] =
   [
     {

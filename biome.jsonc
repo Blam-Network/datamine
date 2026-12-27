@@ -2,7 +2,13 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core"],
   "files": {
-    "includes": ["!**/dist", "!**/dist-cjs", "!**/node_modules"]
+    "includes": [
+      "!**/dist",
+      "!**/dist-cjs",
+      "!**/node_modules",
+      // Game files, kept byte for byte.
+      "!test/fixtures/**/*.html"
+    ]
   },
   "linter": {
     "rules": {

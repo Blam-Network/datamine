@@ -26,10 +26,8 @@ import {
   type s_data_mine_bridge_config,
   type s_data_mine_config_options,
 } from "../../../src/config/data_mine_options.ts";
-import {
-  read_datamine_file,
-  type s_datamine_file,
-} from "../../../src/data_mine_reader.ts";
+import { read_datamine_file } from "../../../src/data_mine_file/data_mine_file_reader.ts";
+import type { s_datamine_file } from "../../../src/data_mine_file/data_mine_file_types.ts";
 import { datamine_record_format_text } from "../../../src/reading/log_datamine.ts";
 import { fixed_clock } from "../../support/clocks.ts";
 import {

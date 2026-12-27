@@ -6,14 +6,12 @@ import {
   format_event_for_log,
   type s_event_log_line,
 } from "../../src/blam/cseries/event_log_format.ts";
-import type { t_data_mine_header_layout } from "../../src/blam/data_mining/data_mine_formats.ts";
-import {
-  log_detect_format,
-  log_detect_text_format,
-} from "../../src/reading/log_text_parser.ts";
+import type { t_data_mine_header_layout } from "../../src/data_mine_file/data_mine_file_types.ts";
+import { log_detect_text_format } from "../../src/log_text/log_text_styles.ts";
+import { log_detect_format } from "../../src/reading/log_detect.ts";
 import {
   destiny_style_line,
-  halo_style_line,
+  halo3_style_line,
 } from "../fixtures/game_report_lines.ts";
 import {
   k_line_date as k_date,
@@ -40,7 +38,7 @@ const k_levels = [
   e_event_level.critical,
 ] as const;
 
-const k_halo_layouts = ["1.0", "1.1", "2.0", "2.1"] as const;
+const k_halo_layouts = ["1.1", "2.1"] as const;
 
 // One line per level, with the optional columns on and off in turn.
 function make_lines(): s_event_log_line[] {
@@ -57,7 +55,7 @@ function make_lines(): s_event_log_line[] {
   );
 }
 
-describe("halo style event logs", () => {
+describe("halo 3 style event logs", () => {
   it("reads back every column of every line the writer makes", () => {
     for (const layout of k_halo_layouts) {
       const lines = make_lines();
@@ -65,7 +63,7 @@ describe("halo style event logs", () => {
         build_banner("test 1.0") +
         lines.map((line) => format_event_for_log(line, layout)).join("");
       const { entries, parser, sessions } = parse_all(text);
-      expect(parser.format, layout).toBe("halo_style_log");
+      expect(parser.format, layout).toBe("halo3_style_log");
       expect(sessions, layout).toHaveLength(1);
       expect(sessions[0].session, layout).toEqual({
         number: 1,
@@ -138,9 +136,9 @@ describe("halo style event logs", () => {
       context: "[(x)y]",
       custom_prefix: " ".repeat(38),
     });
-    expect(format_event_for_log(line, "1.1")).toBe(halo_style_line(line));
+    expect(format_event_for_log(line, "1.1")).toBe(halo3_style_line(line));
     const bare = make_line({ game_time: undefined });
-    expect(format_event_for_log(bare, "1.1")).toBe(halo_style_line(bare));
+    expect(format_event_for_log(bare, "1.1")).toBe(halo3_style_line(bare));
   });
 });
 
@@ -238,8 +236,8 @@ describe("event log files", () => {
 
   it("are detected from the first line", () => {
     const formats: [t_data_mine_header_layout, string][] = [
-      ["1.1", "halo_style_log"],
-      ["2.1", "halo_style_log"],
+      ["1.1", "halo3_style_log"],
+      ["2.1", "halo3_style_log"],
       ["3.1", "destiny_style_log"],
     ];
     for (const [layout, format] of formats) {

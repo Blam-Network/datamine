@@ -1,10 +1,10 @@
 import { e_event_level } from "../../src/blam/cseries/event_levels.ts";
 import type { s_event_log_line } from "../../src/blam/cseries/event_log_format.ts";
+import { c_log_text_parser } from "../../src/log_text/log_text_parser.ts";
 import type {
   s_log_entry,
   t_log_source_format,
 } from "../../src/reading/log_entry.ts";
-import { c_log_text_parser } from "../../src/reading/log_text_parser.ts";
 
 export const k_line_date = new Date(2026, 9, 16, 0, 53, 27, 67);
 

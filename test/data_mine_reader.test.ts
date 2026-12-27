@@ -2,25 +2,31 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  encode_data_mine_header,
-  encode_datamine_definition_v3,
-  encode_datamine_event_record,
-  encode_datamine_occurrence_v3,
-  k_data_mine_header_layout_sizes,
-  type s_data_mine_header,
-  type t_data_mine_header_layout,
-} from "../src/blam/data_mining/data_mine_formats.ts";
-import {
   e_datamine_parameter_type,
   type s_datamine_record,
 } from "../src/blam/data_mining/data_mining.ts";
 import {
-  data_mine_layout_detect,
-  encode_datamine_file,
   read_datamine_file,
   read_datamine_upload,
-  type s_datamine_file,
-} from "../src/data_mine_reader.ts";
+} from "../src/data_mine_file/data_mine_file_reader.ts";
+import type {
+  s_data_mine_header,
+  s_datamine_file,
+  t_data_mine_header_layout,
+} from "../src/data_mine_file/data_mine_file_types.ts";
+import {
+  encode_data_mine_header,
+  encode_datamine_file,
+} from "../src/data_mine_file/data_mine_file_writer.ts";
+import {
+  data_mine_layout_detect,
+  k_data_mine_header_layout_sizes,
+} from "../src/data_mine_file/data_mine_layouts.ts";
+import { encode_datamine_event_record } from "../src/data_mine_file/layout_1_2.ts";
+import {
+  encode_datamine_definition_v3,
+  encode_datamine_occurrence_v3,
+} from "../src/data_mine_file/layout_3.ts";
 import { DatamineError } from "../src/datamine_error.ts";
 import type { t_byte_order } from "../src/struct_io.ts";
 import {
@@ -71,10 +77,8 @@ function expect_exact_prefix(file: s_datamine_file, bytes: Buffer): void {
 }
 
 describe("data_mine_layout_detect", () => {
-  it("tells the minor layouts from the plain ones by the word at 0x4", () => {
+  it("tells the layouts apart by their version", () => {
     const cases: [t_data_mine_header_layout, t_byte_order][] = [
-      ["1.0", "little"],
-      ["2.0", "big"],
       ["1.1", "little"],
       ["2.1", "big"],
       ["3.1", "big"],
@@ -85,12 +89,23 @@ describe("data_mine_layout_detect", () => {
     }
   });
 
+  it("refuses a version it has no layout for", () => {
+    const header = buffer_of(
+      encode_data_mine_header(make_header("1.1", "big"))
+    );
+    header.writeUInt16BE(7, 4);
+    expect(() => data_mine_layout_detect(header)).toThrow(
+      "unsupported datamine version 1.7"
+    );
+    expect(() => read_datamine_file(header)).toThrow(DatamineError);
+  });
+
   it("rejects unknown markers and versions", () => {
     expect(() => data_mine_layout_detect(Buffer.alloc(16))).toThrow(
       DatamineError
     );
     const header = buffer_of(
-      encode_data_mine_header(make_header("1.0", "big"))
+      encode_data_mine_header(make_header("1.1", "big"))
     );
     header.writeUInt16BE(9, 2);
     expect(() => data_mine_layout_detect(header)).toThrow(DatamineError);
@@ -206,9 +221,9 @@ describe("read_datamine_file", () => {
 
   it("honours a layout override", () => {
     const order = "big";
-    const bytes = encode_data_mine_header(make_header("2.0", order));
-    expect(read_datamine_file(bytes, { layout: "2.0" }).header.layout).toBe(
-      "2.0"
+    const bytes = encode_data_mine_header(make_header("2.1", order));
+    expect(read_datamine_file(bytes, { layout: "2.1" }).header.layout).toBe(
+      "2.1"
     );
   });
 });

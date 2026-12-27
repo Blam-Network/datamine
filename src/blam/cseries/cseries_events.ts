@@ -254,7 +254,7 @@ export function events_initialize(options: s_events_initialize_options): void {
   };
 
   if (options.install_exit_flush ?? true) {
-    state.exit_flush_remove = process_exit_listener_add(() => logs.flush());
+    state.exit_flush_remove = process_exit_listener_add(() => logs.finish());
   }
   if (options.remote_log) {
     globals.remote_log_handler = options.remote_log;

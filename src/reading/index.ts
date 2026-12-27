@@ -37,14 +37,6 @@ export {
   k_event_layout_default,
 } from "../blam/cseries/event_log_format.ts";
 export type {
-  s_data_mine_header,
-  t_data_mine_header_layout,
-} from "../blam/data_mining/data_mine_formats.ts";
-export {
-  k_data_mine_header_layout_sizes,
-  k_data_mine_header_layouts,
-} from "../blam/data_mining/data_mine_formats.ts";
-export type {
   s_datamine_parameter,
   s_datamine_record,
 } from "../blam/data_mining/data_mining.ts";
@@ -53,18 +45,38 @@ export {
   k_datamine_parameter_type_names,
 } from "../blam/data_mining/data_mining.ts";
 export type {
+  s_datamine_read_options,
+  s_datamine_record_read,
+  s_datamine_records_read,
+} from "../data_mine_file/data_mine_file_reader.ts";
+export {
+  c_datamine_file_reader,
+  read_datamine_file,
+  read_datamine_upload,
+} from "../data_mine_file/data_mine_file_reader.ts";
+export type {
+  s_data_mine_data_type,
+  s_data_mine_header,
   s_datamine_file,
   s_datamine_file_definition,
   s_datamine_file_event,
   s_datamine_file_occurrence,
   s_datamine_file_record,
-  s_datamine_read_options,
-} from "../data_mine_reader.ts";
-export {
-  read_datamine_file,
-  read_datamine_upload,
-} from "../data_mine_reader.ts";
+  t_data_mine_header_layout,
+} from "../data_mine_file/data_mine_file_types.ts";
+export { k_data_mine_header_layouts } from "../data_mine_file/data_mine_file_types.ts";
+export { k_data_mine_header_maximum_size } from "../data_mine_file/data_mine_layouts.ts";
 export { DatamineError } from "../datamine_error.ts";
+export {
+  c_log_html_decoder,
+  log_html_report_text,
+} from "../log_text/log_html.ts";
+export { c_log_text_parser } from "../log_text/log_text_parser.ts";
+export {
+  k_log_text_formats,
+  log_detect_text_format,
+} from "../log_text/log_text_styles.ts";
+export { log_detect_format } from "../reading/log_detect.ts";
 export type {
   s_events_server_entry,
   s_events_server_hello,
@@ -75,7 +87,9 @@ export type { t_byte_order } from "../struct_io.ts";
 export {
   datamine_record_format_text,
   log_entries_from_datamine,
+  log_entry_from_datamine,
   log_header_from_datamine,
+  log_session_from_datamine,
 } from "./log_datamine.ts";
 export type {
   s_log_category_count,
@@ -98,8 +112,3 @@ export {
 } from "./log_entry.ts";
 export type { s_log_session_extra } from "./log_session.ts";
 export { log_session_info_build, report_folder_parse } from "./log_session.ts";
-export {
-  c_log_text_parser,
-  log_detect_format,
-  log_detect_text_format,
-} from "./log_text_parser.ts";

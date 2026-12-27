@@ -1,18 +1,22 @@
-// Text formats for event logs and the console: the line formatters, the file banner, the
-// per-session timestamp columns and the category dump. All of them are pure and return text
-// with its CRLF already attached where the log expects it.
+// Text formats for event logs and the console: the line and banner of the layout's style, the
+// console line, the per-session timestamp columns and the category dump. All of them are pure
+// and return text with its CRLF already attached where the log expects it.
 
 import { data_mine_layout_behaviour } from "../../config/data_mine_options.ts";
-import type { t_data_mine_header_layout } from "../data_mining/data_mine_formats.ts";
-import { csnzprintf } from "./cseries_printf.ts";
-import { system_get_date_and_time } from "./cseries_time.ts";
-import type { s_event_category_dump_row } from "./event_categories.ts";
+import type { t_data_mine_header_layout } from "../../data_mine_file/data_mine_file_types.ts";
 import {
-  e_event_level,
-  event_level_name,
-  k_event_level_severity_strings,
-} from "./event_levels.ts";
+  event_level_text,
+  k_event_format_buffer_maximum_size,
+  type s_event_log_line,
+} from "../../log_text/log_text_style.ts";
+import { log_text_style_of_line_style } from "../../log_text/log_text_styles.ts";
+import { csnzprintf } from "./cseries_printf.ts";
+import type { s_event_category_dump_row } from "./event_categories.ts";
+import { e_event_level, event_level_name } from "./event_levels.ts";
 import { k_error_message_buffer_maximum_size } from "./event_spam.ts";
+
+export type { s_event_log_line } from "../../log_text/log_text_style.ts";
+export { k_event_banner_rule_length } from "../../log_text/log_text_style.ts";
 
 // A log line is cut to what the 2048 byte event buffer holds, then gets its line ending.
 export const k_event_log_line_maximum_length =
@@ -26,32 +30,8 @@ export const k_network_maximum_sessions = 3;
 
 // The text of one session column, "hh:mm:ss.mmm".
 const k_network_timestamp_length = 12;
-// Names are ours: room for the game time or session columns, both far shorter.
-const k_event_format_buffer_maximum_size = 256;
-// The lower case level column.
-const k_event_level_column_width = 8;
-
-export const k_event_banner_rule_length = 80;
-
 // The layout events are written for when none is given, the same default as the datamine's.
 export const k_event_layout_default: t_data_mine_header_layout = "3.1";
-
-export interface s_event_log_line {
-  category_path: string;
-  // Console form is a different string; this is the log form, "[(type)description:...]".
-  context: string;
-  // Netbuf columns, already formatted.
-  custom_prefix?: string;
-  date: Date;
-  event_index: number;
-  // Undefined when no provider knows it, which leaves the frame out of the game time column.
-  frame_index?: number;
-  // Undefined means no game in progress.
-  game_time?: number;
-  level: e_event_level;
-  text: string;
-  thread_id: number;
-}
 
 export interface s_event_console_line {
   // Console form of the context stack.
@@ -62,83 +42,21 @@ export interface s_event_console_line {
   text: string;
 }
 
-function event_level_text(
-  level: e_event_level,
-  style: "upper" | "lower"
-): string {
-  return style === "upper"
-    ? (k_event_level_severity_strings[level] ?? "")
-    : event_level_name(level).padEnd(k_event_level_column_width);
-}
-
-// "%s %07d %s %s %s %s %s": date, event index, game time and frame, netbuf columns, severity,
-// text, context. Without a game time the column is eight spaces and the frame, an empty netbuf
-// leaves a double space and an empty context a trailing one.
-function format_halo_style_line(
-  line: s_event_log_line,
-  utc: boolean,
-  maximum_length: number
-): string {
-  const frame_index = line.frame_index ?? 0;
-  const game_time_and_frame_index =
-    line.game_time === undefined
-      ? csnzprintf(k_event_format_buffer_maximum_size, "        f%07d", [
-          frame_index,
-        ])
-      : csnzprintf(k_event_format_buffer_maximum_size, "g%06d f%07d", [
-          line.game_time,
-          frame_index,
-        ]);
-  const index = csnzprintf(k_event_format_buffer_maximum_size, "%07d", [
-    line.event_index,
-  ]);
-  const content = [
-    system_get_date_and_time(line.date, "short", utc),
-    index,
-    game_time_and_frame_index,
-    line.custom_prefix ?? "",
-    event_level_text(line.level, "upper"),
-    line.text,
-    line.context,
-  ].join(" ");
-  return `${content.slice(0, maximum_length)}\r\n`;
-}
-
-// "%s g%08d %08X %-8s %s": date, game time, thread id, level padded to eight, text. There is no
-// index, frame, netbuf or context column.
-function format_destiny_style_line(
-  line: s_event_log_line,
-  utc: boolean,
-  maximum_length: number
-): string {
-  const game_time = csnzprintf(k_event_format_buffer_maximum_size, "g%08d", [
-    line.game_time ?? 0,
-  ]);
-  const thread_id = csnzprintf(k_event_format_buffer_maximum_size, "%08X", [
-    line.thread_id,
-  ]);
-  const content = [
-    system_get_date_and_time(line.date, "long", utc),
-    game_time,
-    thread_id,
-    event_level_text(line.level, "lower"),
-    line.text,
-  ].join(" ");
-  return `${content.slice(0, maximum_length)}\r\n`;
-}
-
-// The line of a log file, in the style the datamine layout decides: Halo's for every layout but
-// "3.1", Destiny's for "3.1". The line is cut to maximum_length characters, what the 2048 byte
-// event buffer holds by default, and then gets its line ending.
+// The line of a log file, in the style the datamine layout decides: Halo 2's for "halo2", Destiny's
+// for "3.1" and Halo 3's for the layouts between. The line is cut to maximum_length characters,
+// what the 2048 byte event buffer holds by default, and then gets its line ending.
 export function format_event_for_log(
   line: s_event_log_line,
   layout: t_data_mine_header_layout = k_event_layout_default,
   utc = false,
   maximum_length = k_event_log_line_maximum_length
 ): string {
-  return data_mine_layout_behaviour(layout).line_style === "halo"
-    ? format_halo_style_line(line, utc, maximum_length)
-    : format_destiny_style_line(line, utc, maximum_length);
+  const { line_style } = data_mine_layout_behaviour(layout);
+  const style = log_text_style_of_line_style(line_style);
+  if (!style.format_line) {
+    throw new Error(`the ${style.format} style is only read`);
+  }
+  return style.format_line(line, utc, maximum_length);
 }
 
 // One "hh:mm:ss.mmm" column per session, or twelve spaces when the session has no clock,
@@ -185,7 +103,7 @@ export function format_console_line(
 ): string {
   const level = line.forced ? e_event_level.critical : line.level;
   const style = data_mine_layout_behaviour(layout).line_style;
-  const text = `${event_level_text(level, style === "halo" ? "upper" : "lower")} ${line.text}`;
+  const text = `${event_level_text(level, style === "destiny" ? "lower" : "upper")} ${line.text}`;
   return line.context.length > 0
     ? csnzprintf(k_error_message_buffer_maximum_size, "%s (%s)", [
         text,
@@ -199,10 +117,19 @@ export function console_line_truncate(line: string): string {
   return line.slice(0, k_event_console_line_maximum_length);
 }
 
-// Rule, version, rule, blank line.
-export function build_banner(version: string): string {
-  const rule = "=".repeat(k_event_banner_rule_length);
-  return `${rule}\r\n${version}\r\n${rule}\r\n\r\n`;
+// The banner a run opens a log file with, in the layout's style. Only Halo 2's has a date in it.
+export function build_banner(
+  version: string,
+  layout: t_data_mine_header_layout = k_event_layout_default,
+  date?: Date,
+  utc = false
+): string {
+  const { line_style } = data_mine_layout_behaviour(layout);
+  const style = log_text_style_of_line_style(line_style);
+  if (!style.build_banner) {
+    throw new Error(`the ${style.format} style is only read`);
+  }
+  return style.build_banner(version, date, utc);
 }
 
 export const k_category_dump_header =

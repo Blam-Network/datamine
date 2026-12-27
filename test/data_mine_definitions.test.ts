@@ -7,7 +7,7 @@ import {
   c_datamine_definition_file_state,
   c_datamine_definition_registry,
   k_datamine_registration_full_message,
-} from "../src/data_mine_definitions.ts";
+} from "../src/data_mine_file/layout_3_definitions.ts";
 import { buffer_of } from "./support/buffers.ts";
 
 function make_record(

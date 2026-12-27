@@ -1,17 +1,15 @@
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { read_datamine_file } from "../../src/data_mine_reader.ts";
+import { read_datamine_file } from "../../src/data_mine_file/data_mine_file_reader.ts";
+import { c_log_text_parser } from "../../src/log_text/log_text_parser.ts";
 import { log_entries_from_datamine } from "../../src/reading/log_datamine.ts";
+import { log_detect_format } from "../../src/reading/log_detect.ts";
 import type {
   s_log_entry,
   t_log_source_format,
 } from "../../src/reading/log_entry.ts";
 import { log_session_info_build } from "../../src/reading/log_session.ts";
-import {
-  c_log_text_parser,
-  log_detect_format,
-} from "../../src/reading/log_text_parser.ts";
 
 const halo_dir = process.env.TIGER_HALO_DATA_DIR;
 const reports_dir = process.env.TIGER_REPORTS_DIR;
@@ -103,7 +101,7 @@ function text_files(dir: string, names: string[]): string[] {
     });
 }
 
-describe.skipIf(!halo_dir)("halo style report files", () => {
+describe.skipIf(!halo_dir)("halo 3 style report files", () => {
   const files = halo_dir
     ? text_files(join(halo_dir, "reports"), [
         "debug.txt",
@@ -116,7 +114,7 @@ describe.skipIf(!halo_dir)("halo style report files", () => {
   it("parses the start of each", () => {
     expect(files.length).toBeGreaterThan(0);
     for (const path of files) {
-      expect_text_log(path, "halo_style_log", {
+      expect_text_log(path, "halo3_style_log", {
         levels_required: true,
       });
     }

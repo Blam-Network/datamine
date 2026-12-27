@@ -42,7 +42,6 @@ export const e_datamine_parameter_type = {
 export type e_datamine_parameter_type =
   (typeof e_datamine_parameter_type)[keyof typeof e_datamine_parameter_type];
 
-// Parameter type names, indexed by type.
 export const k_datamine_parameter_type_names: Record<
   e_datamine_parameter_type,
   string

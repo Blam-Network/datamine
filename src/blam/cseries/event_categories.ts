@@ -186,7 +186,6 @@ export function event_parse_categories(
   return result;
 }
 
-// build_correct_category_name
 export function build_correct_category_name(category: string): string {
   return category.length > 0 && !category.endsWith(k_category_separator)
     ? `${category}${k_category_separator}`

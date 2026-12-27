@@ -1,7 +1,6 @@
 // The package minus what needs Node: the event system, levels, categories, listeners, the
 // format helpers, datamine records and the reading API. It imports no node: module, so it is the
 // browser entry ("." under the browser condition, and "./events").
-// Events
 export type { t_event_log_write_mode } from "./blam/cseries/cseries_event_logs.ts";
 export type {
   s_event_listener_event,
@@ -108,7 +107,6 @@ export {
   event_response_test,
 } from "./blam/cseries/event_response.ts";
 export type { t_event_spam_mode } from "./blam/cseries/event_spam.ts";
-// Datamine
 export type {
   s_datamine_game_info,
   s_datamine_parameter,
@@ -151,7 +149,6 @@ export {
   read_datamine_file,
   read_datamine_upload,
 } from "./data_mine_file/data_mine_file_reader.ts";
-// File formats
 export type {
   s_data_mine_data_type,
   s_data_mine_header,

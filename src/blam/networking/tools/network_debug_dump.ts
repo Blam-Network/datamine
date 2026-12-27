@@ -44,7 +44,6 @@ const k_system_id_operating_systems: Record<string, string> = {
   win32: "win",
 };
 
-// Identifier for this machine.
 export function netdebug_default_system_id(): string {
   return netdebug_build_system_id({
     arch: k_system_id_architectures[arch()] ?? arch(),

@@ -22,7 +22,6 @@ export type t_log_source_format =
   | "datamine_binary"
   | "datamine_upload";
 
-// Display names, by format.
 export const k_log_source_format_names: Record<t_log_source_format, string> = {
   halo3_style_log: "Halo 3 style event log",
   destiny_style_log: "Destiny style event log",

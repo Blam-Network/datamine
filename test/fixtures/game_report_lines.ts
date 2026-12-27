@@ -1,5 +1,5 @@
-// The line and banner shapes of the games' own report files. The package no longer writes
-// them; the reader still has to, so the tests build them here.
+// The line and banner shapes of the games' own report files, built apart from the package's
+// writers, so the tests of the reader don't lean on them.
 import { csnzprintf } from "../../src/blam/cseries/cseries_printf.ts";
 import { system_get_date_and_time } from "../../src/blam/cseries/cseries_time.ts";
 import {

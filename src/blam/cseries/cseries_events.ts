@@ -162,7 +162,6 @@ interface s_events_state {
   enable_events: boolean;
   enable_spam_suppression: boolean;
   event_index: number;
-  // Removes the exit flush.
   exit_flush_remove: (() => void) | undefined;
   listeners: ({ categories: string; listener: t_event_listener } | undefined)[];
   log_definitions: readonly s_event_log_definition[];

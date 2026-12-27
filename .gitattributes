@@ -1,3 +1,3 @@
 * text=auto eol=lf
 # Game files, kept byte for byte.
-test/fixtures/**/*.html -text
+test/fixtures/halo2/** -text

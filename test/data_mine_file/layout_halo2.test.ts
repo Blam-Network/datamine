@@ -250,7 +250,17 @@ describe.each(["9809", "11122"])("layout halo2 file %s", (name) => {
     expect(qos.text).toBe(
       "qos_service_new: probes_sent=8, probes_received=7, ping_msec_minimum=20, ping_msec_median=35, bandwidth_upstream_bps=256000, bandwidth_downstream_bps=1500000, nat_type=1"
     );
+    // The name its text opens with is the event's, not a category.
+    expect(qos.categories).toEqual([]);
+    expect(qos.category_path).toBe("");
+    expect(qos.message).toBe(qos.text);
     expect(entries[11].text).toBe(`map_loaded: map=${k_map}`);
+    // Only network events have one.
+    const categorised = entries.filter(
+      (entry) => entry.category_path.length > 0
+    );
+    expect(categorised.length).toBeGreaterThan(5);
+    expect(categorised.every((entry) => entry.level !== undefined)).toBe(true);
     expect(log_header_from_datamine(file.header)).toMatchObject({
       layout: "halo2",
       build_number: Number(name),

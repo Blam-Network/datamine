@@ -58,8 +58,12 @@ function entry_from_record(
   layout: t_data_mine_header_layout,
   definition_id: number | undefined
 ): s_log_entry {
-  const text = data_mine_layout_codec(layout).record_text(record);
-  const split = log_category_split(text);
+  const codec = data_mine_layout_codec(layout);
+  const text = codec.record_text(record);
+  const split =
+    codec.record_categorised?.(record) === false
+      ? { categories: [], category_path: "", message: text }
+      : log_category_split(text);
   const categories =
     record.categories.length > 0 ? [...record.categories] : split.categories;
 

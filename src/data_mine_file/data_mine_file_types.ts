@@ -165,6 +165,8 @@ export interface s_data_mine_layout_codec {
     state: s_data_mine_file_state,
     item: s_datamine_file_record
   ): Uint8Array[];
+  // Whether the text of a record opens with its categories. Left out, it does.
+  record_categorised?(record: s_datamine_record): boolean;
   record_read(
     state: s_data_mine_file_state,
     bytes: Uint8Array,

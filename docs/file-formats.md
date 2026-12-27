@@ -245,6 +245,7 @@ Only a network event says more, inside its text:
 - The session clocks are always there. The game time follows the last clock with nothing between.
 - The Xbox builds have three session clocks, the PC tools of 2007 two. Both are read; three are written.
 - There is no index and no context.
+- The game writes network events to `reports\networking_debug.txt` and nowhere else. `debug.txt` and `reports\debug.txt` take every other line.
 - A line without `NET` has no level and no category when it is read, even if its text starts with a word and a colon.
 - This package gives every event a level, so it writes every event as a `NET` line.
 

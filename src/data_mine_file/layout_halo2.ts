@@ -677,9 +677,15 @@ function field_text({ name, type, value }: s_datamine_parameter): string {
   return `${name}=${value}`;
 }
 
+// Only a network event has categories, in its text. Any other record is one of the game's own
+// events, and the name its text opens with is the event's.
+function record_is_network_event(record: s_datamine_record): boolean {
+  return !record.parameter_signature.startsWith(k_data_type_prefix);
+}
+
 // A network event reads as its text. Any other record reads as "event: field=value, ...".
 function record_text(record: s_datamine_record): string {
-  if (!record.parameter_signature.startsWith(k_data_type_prefix)) {
+  if (record_is_network_event(record)) {
     return datamine_record_format_text(record);
   }
   const fields = record.parameters.filter(
@@ -713,5 +719,6 @@ export const k_data_mine_layout_halo2_codec: s_data_mine_layout_codec = {
     return record_encode(state, item.record, item.unresolved_values);
   },
   record_write: record_encode,
+  record_categorised: record_is_network_event,
   record_text,
 };

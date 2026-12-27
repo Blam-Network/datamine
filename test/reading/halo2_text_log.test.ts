@@ -10,10 +10,13 @@ import { c_log_text_parser } from "../../src/log_text/log_text_parser.ts";
 import { log_detect_format } from "../../src/reading/log_detect.ts";
 import type { s_log_entry } from "../../src/reading/log_entry.ts";
 
-// Synthetic, written by the decompiled game's own line and banner writers.
+// Synthetic, written by the decompiled game's own line and banner writers, into the files the
+// game's own code picks: debug.txt takes every line but the network events, and those go to
+// networking_debug.txt alone. The game appends to reports\\debug.txt and makes a category's
+// report anew on every run, so the first holds two runs here and the second one.
 function fixture(name: string): string {
   return readFileSync(
-    new URL(`../fixtures/halo2/${name}-debug.txt`, import.meta.url),
+    new URL(`../fixtures/halo2/${name}.txt`, import.meta.url),
     "utf8"
   );
 }
@@ -25,26 +28,41 @@ function parse(text: string): s_log_entry[] {
   return entries;
 }
 
+function parse_in_chunks(text: string, size: number): s_log_entry[] {
+  const parser = new c_log_text_parser("halo2_style_log");
+  const found: s_log_entry[] = [];
+  for (let at = 0; at < text.length; at += size) {
+    found.push(...parser.push(text.slice(at, at + size)));
+  }
+  return [...found, ...parser.finish()];
+}
+
 const k_versions = {
   "9809": "halo2  symbols xbox 02.09.27.09809  Sep 27 2004 03:37:42",
   "11122": "sapien  profile pc 11122.07.08.24.1808.main  Aug 24 2007 18:10:29",
 };
 
-describe.each(["9809", "11122"] as const)("halo 2 text log %s", (name) => {
-  const text = fixture(name);
+describe.each(["9809", "11122"] as const)("halo 2 reports of %s", (name) => {
+  const text = fixture(`${name}-debug`);
   const entries = parse(text);
+  const network_text = fixture(`${name}-networking_debug`);
+  const network = parse(network_text);
 
-  it("is detected, also from its banner alone", () => {
+  it("are detected, also from the banner alone", () => {
     const head = (value: string) => new TextEncoder().encode(value);
-    expect(log_detect_format("debug.txt", head(text))).toBe("halo2_style_log");
-    expect(log_detect_format("debug.txt", head(text.slice(0, 200)))).toBe(
-      "halo2_style_log"
-    );
+    for (const report of [text, network_text]) {
+      expect(log_detect_format("debug.txt", head(report))).toBe(
+        "halo2_style_log"
+      );
+      expect(log_detect_format("debug.txt", head(report.slice(0, 200)))).toBe(
+        "halo2_style_log"
+      );
+    }
   });
 
-  it("gives each run a session with its version", () => {
-    // Two runs of a banner and ten entries.
-    expect(entries).toHaveLength(22);
+  it("gives each run of debug.txt a session with its version", () => {
+    // Two runs of a banner and four entries.
+    expect(entries).toHaveLength(10);
     const sessions = entries.filter((entry) => entry.kind === "session");
     expect(sessions.map((entry) => entry.session)).toEqual([
       { number: 1, version: k_versions[name] },
@@ -52,8 +70,31 @@ describe.each(["9809", "11122"] as const)("halo 2 text log %s", (name) => {
     ]);
   });
 
-  it("reads network events", () => {
-    const events = entries.slice(12).filter((entry) => entry.level_text);
+  it("keeps the lines of debug.txt whole, without a level or a category", () => {
+    const plain = entries.filter((entry) => entry.kind !== "session");
+    expect(plain).toHaveLength(8);
+    for (const entry of plain) {
+      expect(entry.level).toBeUndefined();
+      expect(entry.level_text).toBe("");
+      expect(entry.categories).toEqual([]);
+      expect(entry.date).toBeInstanceOf(Date);
+    }
+    expect(plain.slice(0, 4).map((entry) => entry.message)).toEqual([
+      "synthetic sample: no level on this line",
+      "synthetic sample: tag_load failed for 'objects\\example\\example'",
+      "synthetic sample: first line\nsecond line of the same entry",
+      "d:\\example\\path.txt could not be opened",
+    ]);
+  });
+
+  it("reads the network events of networking_debug.txt", () => {
+    // One run: a banner and eight events.
+    expect(network).toHaveLength(9);
+    expect(network[0].session).toEqual({
+      number: 1,
+      version: k_versions[name],
+    });
+    const events = network.slice(1);
     expect(events.map((entry) => entry.level)).toEqual([
       e_event_level.message,
       e_event_level.verbose,
@@ -82,31 +123,14 @@ describe.each(["9809", "11122"] as const)("halo 2 text log %s", (name) => {
     expect(events[7].game_time).toBeUndefined();
   });
 
-  it("keeps plain lines whole, without a level or a category", () => {
-    const plain = entries.filter(
-      (entry) => entry.kind !== "session" && !entry.level_text
-    );
-    expect(plain).toHaveLength(4);
-    for (const entry of plain) {
-      expect(entry.level).toBeUndefined();
-      expect(entry.categories).toEqual([]);
-      expect(entry.date).toBeInstanceOf(Date);
-    }
-    expect(plain[1].message).toBe("d:\\example\\path.txt could not be opened");
-  });
-
-  it("reads the same in small chunks", () => {
-    const parser = new c_log_text_parser("halo2_style_log");
-    const found: s_log_entry[] = [];
-    for (let at = 0; at < text.length; at += 7) {
-      found.push(...parser.push(text.slice(at, at + 7)));
-    }
-    expect([...found, ...parser.finish()]).toEqual(entries);
+  it("read the same in small chunks", () => {
+    expect(parse_in_chunks(text, 7)).toEqual(entries);
+    expect(parse_in_chunks(network_text, 7)).toEqual(network);
   });
 });
 
 it("reads the one line banner of the 2003 build", () => {
-  const entries = parse(fixture("1968"));
+  const entries = parse(fixture("1968-debug"));
   expect(entries[0]).toMatchObject({
     kind: "session",
     session: {
@@ -141,15 +165,15 @@ describe("writing the halo 2 style", () => {
     };
   }
 
-  // The Xbox build has the three session columns this package writes; the PC tools have two.
-  it("writes the banners and network events of the game's own file, byte for byte", () => {
-    const text = fixture("9809");
+  // The Xbox build has the three session columns this package writes; the PC build has two.
+  it("writes the banner and network events of the game's own file, byte for byte", () => {
+    const text = fixture("9809-networking_debug");
     let rebuilt = "";
     for (const entry of parse(text)) {
-      const raw = (entry.raw ?? "").replaceAll("\n", "\r\n");
       if (entry.kind === "session") {
+        const dated = (entry.raw ?? "").split("\n")[1];
         const [, month, day, year, hour, minute, second, milli] = (
-          k_dated_regex.exec(raw.split("\r\n")[1]) as RegExpExecArray
+          k_dated_regex.exec(dated) as RegExpExecArray
         ).map(Number);
         const date = new Date(
           2000 + year,
@@ -161,9 +185,6 @@ describe("writing the halo 2 style", () => {
           milli
         );
         rebuilt += build_banner(entry.session?.version ?? "", "halo2", date);
-      } else if (entry.level === undefined) {
-        // A line without a severity is one this package never writes.
-        rebuilt += `${raw}\r\n`;
       } else {
         rebuilt += format_event_for_log(line_of(entry), "halo2");
       }
